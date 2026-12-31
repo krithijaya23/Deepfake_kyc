@@ -11,14 +11,31 @@ customer page --audio--> Flask app --> detector.py (pretrained wav2vec2) --risk 
                      /fraud dashboard (alerts, cases, avg latency)
 ```
 
-## Run
+## Quickstart (fresh clone)
 ```bash
+git clone https://github.com/krithijaya23/Deepfake_kyc.git
+cd Deepfake_kyc
+
+# Install dependencies
 pip install -r requirements.txt
+
+# Generate fake (neural TTS) audio clips into data/fake/
+python generate_fake_clips.py
+
+# Download real (LibriSpeech) audio clips into data/real/
+python download_real_clips.py
+
+# Start the app
+python app.py                 # http://localhost:5000   (fraud team: /fraud)
+```
+Demo: transfer >= Rs 50,000 + upload an audio file → status changes → enter the OTP (shown in the "registered phone" box).
+
+## Run (if already set up)
+```bash
 python app.py                 # http://localhost:5000   (fraud team: /fraud)
 # then EITHER start the UiPath workflow (see UiPath_Workflow_Guide.md)
 python uipath_sim.py          # ...OR the Python stand-in robot
 ```
-Demo: transfer >= Rs 50,000 + upload an audio file -> status changes -> enter the OTP (shown in the "registered phone" box).
 
 ## Detector modes
 * **model** (when `transformers` + `torch` + internet are available): downloads `MelodyMachine/Deepfake-audio-detection-V2`
