@@ -1,0 +1,69 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SJEC Bank – Wire Transfer</title>
+<style>
+*{box-sizing:border-box}body{font-family:system-ui,Segoe UI,sans-serif;margin:0;background:#f3f5f9;color:#1b2430}
+header{background:#12355b;color:#fff;padding:14px 28px;display:flex;justify-content:space-between;align-items:center}
+header a{color:#cfe3ff;text-decoration:none;font-size:14px}
+main{max-width:980px;margin:24px auto;padding:0 16px;display:grid;grid-template-columns:1fr 1fr;gap:20px}
+@media(max-width:800px){main{grid-template-columns:1fr}}
+.card{background:#fff;border-radius:12px;padding:22px;box-shadow:0 1px 4px #0001}
+h2{margin:0 0 14px;font-size:18px}label{display:block;font-size:13px;margin:12px 0 4px;color:#556}
+input{width:100%;padding:10px;border:1px solid #c9d2de;border-radius:8px;font-size:15px}
+button{margin-top:16px;padding:11px 18px;border:0;border-radius:8px;background:#12355b;color:#fff;font-size:15px;cursor:pointer}
+button:disabled{opacity:.5}.hint{font-size:12px;color:#667;margin-top:6px}
+.badge{display:inline-block;padding:4px 12px;border-radius:99px;font-weight:600;font-size:13px}
+.APPROVED,.RELEASED_AFTER_MFA,.RELEASED_BY_ANALYST{background:#d9f5e3;color:#126b34}
+.AWAITING_RPA{background:#fff1cc;color:#8a5a00}.FROZEN_STEP_UP{background:#ffe0d6;color:#a8320f}.BLOCKED{background:#f8d0d0;color:#8a1111}
+.tl{list-style:none;padding:0;margin:14px 0 0;font-size:13px}.tl li{padding:6px 0;border-bottom:1px solid #eef0f4}.tl b{color:#12355b;margin-right:8px}
+.mode{background:#fff3cd;border:1px solid #ffe08a;padding:8px 12px;border-radius:8px;font-size:13px;margin-bottom:14px}
+.sms{background:#1b2430;color:#d8ffe0;border-radius:14px;padding:14px;font-size:13px;margin-top:14px}
+.risk{height:10px;background:#e6eaf0;border-radius:6px;margin:8px 0;overflow:hidden}.risk i{display:block;height:100%}
+</style></head><body>
+<header><b>🏦 SJEC Bank – Call-Centre Wire Transfer (mock)</b><a href="/fraud" target="_blank">Fraud team dashboard →</a></header>
+<main>
+<div class="card"><h2>New wire transfer</h2>
+{% if mode=='demo' %}<div class="mode">⚠ <b>DEMO detector mode</b> – pretrained model not loaded, score is guessed from the audio <i>file name</i> (use names containing “fake” / “clone”).</div>{% endif %}
+<label>Customer name</label><input id="customer" value="Ravi Kumar">
+<label>Beneficiary account / name</label><input id="beneficiary" value="ACME Traders – 9876543210">
+<label>Amount (₹)</label><input id="amount" type="number" value="250000">
+<div class="hint">Transfers ≥ ₹{{ '{:,}'.format(limit) }} are high-value and need the voice KYC check.</div>
+<label>KYC call audio (wav / mp3 / flac)</label><input id="audio" type="file" accept="audio/*">
+<button id="go" onclick="submitTxn()">Submit transfer</button><div id="err" style="color:#b00;margin-top:10px;font-size:14px"></div></div>
+
+<div class="card"><h2>Transaction status</h2><div id="empty" class="hint">No transfer submitted yet.</div>
+<div id="panel" style="display:none">
+<div><b id="tid"></b> &nbsp;<span id="badge" class="badge"></span></div>
+<div style="margin-top:8px;font-size:14px" id="meta"></div>
+<div id="riskwrap" style="display:none"><div class="hint">Deepfake risk score <b id="rv"></b> &nbsp;<span id="lat"></span></div><div class="risk"><i id="rbar"></i></div></div>
+<div id="mfa" style="display:none"><hr><b>Step-up authentication required</b>
+<div class="hint">An OTP was sent to the customer’s registered mobile number.</div>
+<input id="otp" placeholder="Enter 6-digit OTP" maxlength="6"><button onclick="verify()">Verify OTP</button>
+<div class="sms" id="sms">📱 Registered phone (simulated)<br><span id="smstext"></span></div></div>
+<ul class="tl" id="tl"></ul></div></div>
+</main>
+<script>
+let TID=null,timer=null;
+const $=id=>document.getElementById(id);
+const label={APPROVED:"Approved",AWAITING_RPA:"Analysing… (UiPath workflow)",FROZEN_STEP_UP:"Frozen – step-up MFA",BLOCKED:"Blocked",RELEASED_AFTER_MFA:"Released after MFA",RELEASED_BY_ANALYST:"Released by analyst"};
+async function submitTxn(){
+  $('err').textContent='';const fd=new FormData();
+  ['customer','beneficiary','amount'].forEach(k=>fd.append(k,$(k).value));
+  if($('audio').files[0])fd.append('audio',$('audio').files[0]);
+  $('go').disabled=true;const r=await fetch('/api/transfer',{method:'POST',body:fd});const j=await r.json();$('go').disabled=false;
+  if(!r.ok){$('err').textContent=j.error;return}
+  TID=j.id;render(j);clearInterval(timer);timer=setInterval(poll,1500);
+}
+async function poll(){const j=await (await fetch('/api/status/'+TID)).json();render(j);
+  if(j.status==='FROZEN_STEP_UP'){const s=await (await fetch('/api/sms/'+TID)).json();$('smstext').textContent=s.sms||''}
+  if(!['AWAITING_RPA','FROZEN_STEP_UP'].includes(j.status))clearInterval(timer)}
+function render(j){
+  $('empty').style.display='none';$('panel').style.display='block';$('tid').textContent=j.id;
+  $('badge').textContent=label[j.status]||j.status;$('badge').className='badge '+j.status;
+  $('meta').textContent=`₹${j.amount.toLocaleString('en-IN')} to ${j.beneficiary}`;
+  if(j.risk_score!=null){$('riskwrap').style.display='block';$('rv').textContent=j.risk_score.toFixed(2)+' ('+j.label+')';
+    $('lat').textContent=j.detect_ms+' ms';$('rbar').style.width=j.risk_score*100+'%';$('rbar').style.background=j.risk_score>=.5?'#d9480f':'#2f9e5e'}
+  $('mfa').style.display=j.status==='FROZEN_STEP_UP'?'block':'none';
+  $('tl').innerHTML=j.timeline.map(e=>`<li><b>${e.time}</b>${e.event}</li>`).join('');
+}
+async function verify(){const r=await fetch('/api/verify/'+TID,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({otp:$('otp').value})});render(await r.json());poll()}
+</script></body></html>

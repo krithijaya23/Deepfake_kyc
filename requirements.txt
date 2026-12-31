@@ -1,0 +1,8 @@
+flask>=3.0
+requests>=2.31
+numpy
+# --- pretrained detector (optional: without these the app runs in DEMO mode) ---
+transformers>=4.40
+torch
+librosa
+soundfile

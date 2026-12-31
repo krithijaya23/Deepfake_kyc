@@ -1,0 +1,84 @@
+<Activity mc:Ignorable="sap sap2010" x:Class="Main" xmlns="http://schemas.microsoft.com/netfx/2009/xaml/activities" xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" xmlns:s="clr-namespace:System;assembly=mscorlib" xmlns:sap="http://schemas.microsoft.com/netfx/2009/xaml/activities/presentation" xmlns:sap2010="http://schemas.microsoft.com/netfx/2010/xaml/activities/presentation" xmlns:scg="clr-namespace:System.Collections.Generic;assembly=mscorlib" xmlns:sco="clr-namespace:System.Collections.ObjectModel;assembly=mscorlib" xmlns:ui="http://schemas.uipath.com/workflow/activities" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <TextExpression.NamespacesForImplementation>
+    <sco:Collection x:TypeArguments="x:String">
+      <x:String>System</x:String>
+      <x:String>System.Collections.Generic</x:String>
+      <x:String>System.Data</x:String>
+      <x:String>System.Linq</x:String>
+      <x:String>System.Xml</x:String>
+      <x:String>UiPath.Core</x:String>
+      <x:String>UiPath.Core.Activities</x:String>
+    </sco:Collection>
+  </TextExpression.NamespacesForImplementation>
+  <TextExpression.ReferencesForImplementation>
+    <sco:Collection x:TypeArguments="AssemblyReference">
+      <AssemblyReference>mscorlib</AssemblyReference>
+      <AssemblyReference>System</AssemblyReference>
+      <AssemblyReference>System.Core</AssemblyReference>
+      <AssemblyReference>System.Data</AssemblyReference>
+      <AssemblyReference>System.Xml</AssemblyReference>
+      <AssemblyReference>System.Activities</AssemblyReference>
+      <AssemblyReference>UiPath.System.Activities</AssemblyReference>
+      <AssemblyReference>UiPath.Studio.Activities</AssemblyReference>
+    </sco:Collection>
+  </TextExpression.ReferencesForImplementation>
+  <Sequence DisplayName="Deepfake KYC Fraud Interceptor - robot">
+    <Sequence.Variables>
+      <Variable x:TypeArguments="x:String" Default="http://localhost:5000" Name="baseUrl" />
+      <Variable x:TypeArguments="x:Double" Default="0.5" Name="threshold" />
+      <Variable x:TypeArguments="x:String" Default="audit_log.csv" Name="auditFile" />
+      <Variable x:TypeArguments="scg:List(x:String)" Name="pendingList" />
+      <Variable x:TypeArguments="x:String" Name="txnId" />
+      <Variable x:TypeArguments="x:String" Name="customer" />
+      <Variable x:TypeArguments="x:String" Name="amountText" />
+      <Variable x:TypeArguments="x:Double" Name="risk" />
+      <Variable x:TypeArguments="x:String" Name="decision" />
+    </Sequence.Variables>
+    <ui:LogMessage DisplayName="Robot started" Level="Info" Message="[&quot;Deepfake KYC robot started. Threshold = &quot; + threshold.ToString()]" />
+    <While DisplayName="Keep watching for transactions" Condition="[True]">
+      <Sequence DisplayName="One polling cycle">
+        <ui:InvokeCode DisplayName="Step 4a - GET pending transactions with AI risk score" Language="VBNet" Code="lines = New System.Collections.Generic.List(Of String)()&#xA;Try&#xA;    Dim wc As New System.Net.WebClient()&#xA;    wc.Encoding = System.Text.Encoding.UTF8&#xA;    Dim txt As String = wc.DownloadString(baseUrl &amp; &quot;/api/pending.txt&quot;)&#xA;    For Each ln As String In txt.Split(New Char() {Convert.ToChar(10), Convert.ToChar(13)}, System.StringSplitOptions.RemoveEmptyEntries)&#xA;        lines.Add(ln)&#xA;    Next&#xA;Catch ex As System.Exception&#xA;    System.Console.WriteLine(&quot;Bank app not reachable: &quot; &amp; ex.Message)&#xA;End Try">
+          <ui:InvokeCode.Arguments>
+            <InArgument x:TypeArguments="x:String" x:Key="baseUrl">[baseUrl]</InArgument>
+            <OutArgument x:TypeArguments="scg:List(x:String)" x:Key="lines">[pendingList]</OutArgument>
+          </ui:InvokeCode.Arguments>
+        </ui:InvokeCode>
+        <ui:ForEach x:TypeArguments="x:String" DisplayName="For each pending transaction" Values="[pendingList]">
+          <ui:ForEach.Body>
+            <ActivityAction x:TypeArguments="x:String">
+              <ActivityAction.Argument>
+                <DelegateInArgument x:TypeArguments="x:String" Name="item" />
+              </ActivityAction.Argument>
+              <Sequence DisplayName="Process one transaction">
+                <Assign DisplayName="Read txn id"><Assign.To><OutArgument x:TypeArguments="x:String">[txnId]</OutArgument></Assign.To><Assign.Value><InArgument x:TypeArguments="x:String">[item.Split(&quot;|&quot;c)(0)]</InArgument></Assign.Value></Assign>
+                <Assign DisplayName="Read customer"><Assign.To><OutArgument x:TypeArguments="x:String">[customer]</OutArgument></Assign.To><Assign.Value><InArgument x:TypeArguments="x:String">[item.Split(&quot;|&quot;c)(1)]</InArgument></Assign.Value></Assign>
+                <Assign DisplayName="Read amount"><Assign.To><OutArgument x:TypeArguments="x:String">[amountText]</OutArgument></Assign.To><Assign.Value><InArgument x:TypeArguments="x:String">[item.Split(&quot;|&quot;c)(2)]</InArgument></Assign.Value></Assign>
+                <Assign DisplayName="Read AI risk score"><Assign.To><OutArgument x:TypeArguments="x:Double">[risk]</OutArgument></Assign.To><Assign.Value><InArgument x:TypeArguments="x:Double">[Double.Parse(item.Split(&quot;|&quot;c)(3), System.Globalization.CultureInfo.InvariantCulture)]</InArgument></Assign.Value></Assign>
+                <If DisplayName="Step 4b - risk score &gt;= threshold ?" Condition="[risk &gt;= threshold]">
+                  <If.Then>
+                    <Assign DisplayName="Decision = FREEZE"><Assign.To><OutArgument x:TypeArguments="x:String">[decision]</OutArgument></Assign.To><Assign.Value><InArgument x:TypeArguments="x:String">[&quot;FREEZE&quot;]</InArgument></Assign.Value></Assign>
+                  </If.Then>
+                  <If.Else>
+                    <Assign DisplayName="Decision = APPROVE"><Assign.To><OutArgument x:TypeArguments="x:String">[decision]</OutArgument></Assign.To><Assign.Value><InArgument x:TypeArguments="x:String">[&quot;APPROVE&quot;]</InArgument></Assign.Value></Assign>
+                  </If.Else>
+                </If>
+                <ui:InvokeCode DisplayName="Step 5 - POST decision (freeze + step-up MFA + fraud alert, or approve)" Language="VBNet" Code="Dim ci As System.Globalization.CultureInfo = System.Globalization.CultureInfo.InvariantCulture&#xA;Dim body As String = &quot;{&quot;&quot;action&quot;&quot;:&quot;&quot;&quot; &amp; decision &amp; &quot;&quot;&quot;,&quot;&quot;threshold&quot;&quot;:&quot; &amp; threshold.ToString(ci) &amp; &quot;,&quot;&quot;risk_score&quot;&quot;:&quot; &amp; risk.ToString(ci) &amp; &quot;,&quot;&quot;reason&quot;&quot;:&quot;&quot;Deepfake voice suspected&quot;&quot;}&quot;&#xA;Try&#xA;    Dim wc As New System.Net.WebClient()&#xA;    wc.Headers(System.Net.HttpRequestHeader.ContentType) = &quot;application/json&quot;&#xA;    wc.UploadString(baseUrl &amp; &quot;/api/decision/&quot; &amp; txnId, &quot;POST&quot;, body)&#xA;Catch ex As System.Exception&#xA;    System.Console.WriteLine(&quot;Decision call failed: &quot; &amp; ex.Message)&#xA;End Try">
+                  <ui:InvokeCode.Arguments>
+                    <InArgument x:TypeArguments="x:String" x:Key="baseUrl">[baseUrl]</InArgument>
+                    <InArgument x:TypeArguments="x:String" x:Key="txnId">[txnId]</InArgument>
+                    <InArgument x:TypeArguments="x:String" x:Key="decision">[decision]</InArgument>
+                    <InArgument x:TypeArguments="x:Double" x:Key="threshold">[threshold]</InArgument>
+                    <InArgument x:TypeArguments="x:Double" x:Key="risk">[risk]</InArgument>
+                  </ui:InvokeCode.Arguments>
+                </ui:InvokeCode>
+                <ui:AppendLine DisplayName="Log case to audit_log.csv" FileName="[auditFile]" Text="[DateTime.Now.ToString(&quot;yyyy-MM-dd HH:mm:ss&quot;) + &quot;,&quot; + txnId + &quot;,&quot; + customer.Replace(&quot;,&quot;, &quot; &quot;) + &quot;,&quot; + amountText + &quot;,&quot; + risk.ToString(System.Globalization.CultureInfo.InvariantCulture) + &quot;,&quot; + threshold.ToString(System.Globalization.CultureInfo.InvariantCulture) + &quot;,&quot; + decision]" />
+                <ui:LogMessage DisplayName="Log decision" Level="Info" Message="[&quot;Txn &quot; + txnId + &quot; risk=&quot; + risk.ToString(&quot;0.00&quot;) + &quot; -&gt; &quot; + decision]" />
+              </Sequence>
+            </ActivityAction>
+          </ui:ForEach.Body>
+        </ui:ForEach>
+        <Delay DisplayName="Wait 3 seconds" Duration="[TimeSpan.FromSeconds(3)]" />
+      </Sequence>
+    </While>
+  </Sequence>
+</Activity>
